@@ -3,7 +3,11 @@ import argparse
 import sys
 
 from src.modes.common import BLOCK_SIZE
-MODES_WITH_IV = {"cbc", "cfb", "ofb", "ctr"}
+MODES_WITH_IV = {"cbc", "cfb", "ofb", "ctr", "gcm", "etm"}
+# режимы с аутентификацией (спринт 6): у них есть --aad, тег и случайный nonce
+AEAD_MODES = {"gcm", "etm"}
+# длина nonce/IV в байтах: у GCM 12 (рекомендация NIST), у остальных - блок AES
+NONCE_SIZES = {"gcm": 12}
 
 
 def build_parser():
@@ -16,7 +20,7 @@ def build_parser():
         help="Cipher algorithm to use (only 'aes' is supported this sprint)",
     )
     parser.add_argument(
-        "--mode", required=True, choices=["ecb", "cbc", "cfb", "ofb", "ctr"],
+        "--mode", required=True, choices=["ecb", "cbc", "cfb", "ofb", "ctr", "gcm", "etm"],
         help="Mode of operation",
     )
 
@@ -32,10 +36,17 @@ def build_parser():
              "Optional for --encrypt (a random key is generated if omitted); "
              "mandatory for --decrypt.",
     )
+    # --nonce - второе имя того же аргумента (для GCM говорят "nonce", а не "IV")
     parser.add_argument(
-        "--iv", required=False, default=None,
-        help="IV as a 32-character hexadecimal string (16 bytes). "
-             "Only valid with --decrypt; for --encrypt the IV is generated automatically.",
+        "--iv", "--nonce", required=False, default=None, dest="iv",
+        help="IV/nonce as a hexadecimal string (16 bytes; 12 bytes for gcm). "
+             "Only valid with --decrypt; for --encrypt the IV is generated automatically "
+             "(gcm and etm also accept it for known-answer tests, which is unsafe in real use).",
+    )
+    # дополнительные аутентифицируемые данные (AAD), только для gcm и etm
+    parser.add_argument(
+        "--aad", required=False, default=None,
+        help="Associated data as a hexadecimal string (gcm and etm only; empty if omitted).",
     )
     parser.add_argument(
         "--input", required=True, dest="input_file",
@@ -83,7 +94,16 @@ def validate_args(parser, args):
     #  валидация вектора инициализации
     mode_needs_iv = args.mode in MODES_WITH_IV
 
-    if args.encrypt and args.iv is not None:
+    # для AEAD-режимов явный nonce при шифровании разрешён (нужен для тестов с
+    # известными ответами, как в ТЗ спринта 6), но повторное использование nonce
+    # с тем же ключом ломает GCM, поэтому печатаем предупреждение
+    if args.encrypt and args.iv is not None and args.mode in AEAD_MODES:
+        print(
+            "[WARNING] Explicit nonce given for encryption: reusing a nonce with the same "
+            "key breaks the security of authenticated encryption.",
+            file=sys.stderr,
+        )
+    elif args.encrypt and args.iv is not None:
         # при шифровании вектора инициализации генерируется автоматически, вручную задавать нельзя
         parser.error("--iv must not be provided during encryption (IV is generated automatically)")
 
@@ -91,22 +111,35 @@ def validate_args(parser, args):
         parser.error(f"--iv is not applicable to mode '{args.mode}'")
 
     args.iv_bytes = None
-    if args.decrypt and args.iv is not None:
+    if args.iv is not None:
         try:
             iv_bytes = bytes.fromhex(args.iv)
         except ValueError:
             parser.error("--iv must be a valid hexadecimal string")
             return
 
-        if len(iv_bytes) != BLOCK_SIZE:
+        # длина зависит от режима: 12 байт у GCM, 16 у остальных
+        expected_iv_size = NONCE_SIZES.get(args.mode, BLOCK_SIZE)
+        if len(iv_bytes) != expected_iv_size:
             parser.error(
-                f"--iv must represent exactly {BLOCK_SIZE} bytes "
+                f"--iv must represent exactly {expected_iv_size} bytes "
                 f"(got {len(iv_bytes)} bytes)"
             )
 
         args.iv_bytes = iv_bytes
     # если --iv не передан при decrypt для режима с IV — это нормально,
     # IV будет прочитан из первых 16 байт входного файла
+
+    # AAD: только для AEAD-режимов, по умолчанию пустые
+    args.aad_bytes = b""
+    if args.aad is not None:
+        if args.mode not in AEAD_MODES:
+            parser.error(f"--aad is not applicable to mode '{args.mode}'")
+        try:
+            args.aad_bytes = bytes.fromhex(args.aad)
+        except ValueError:
+            parser.error("--aad must be a valid hexadecimal string")
+            return
 
     if not args.output_file:
         args.output_file = derive_default_output(args)

@@ -11,6 +11,9 @@ from src.modes.cfb import encrypt_cfb, decrypt_cfb
 from src.modes.ofb import encrypt_ofb, decrypt_ofb
 from src.modes.ctr import encrypt_ctr, decrypt_ctr
 from src.hash_cli import run_dgst
+from src.aead.errors import AuthenticationError
+from src.aead.etm import etm_encrypt, etm_decrypt, IV_SIZE as ETM_IV_SIZE
+from src.modes.gcm import gcm_encrypt, gcm_decrypt, NONCE_SIZE as GCM_NONCE_SIZE
 
 #таблица режимов
 MODES = {
@@ -19,6 +22,12 @@ MODES = {
     "cfb": {"needs_iv": True, "encrypt": encrypt_cfb, "decrypt": decrypt_cfb},
     "ofb": {"needs_iv": True, "encrypt": encrypt_ofb, "decrypt": decrypt_ofb},
     "ctr": {"needs_iv": True, "encrypt": encrypt_ctr, "decrypt": decrypt_ctr},
+    # режимы с аутентификацией: функции принимают ещё и AAD, добавляют тег,
+    # длина nonce у каждого своя (спринт 6)
+    "gcm": {"needs_iv": True, "aead": True, "nonce_size": GCM_NONCE_SIZE,
+            "encrypt": gcm_encrypt, "decrypt": gcm_decrypt},
+    "etm": {"needs_iv": True, "aead": True, "nonce_size": ETM_IV_SIZE,
+            "encrypt": etm_encrypt, "decrypt": etm_decrypt},
 }
 
 
@@ -49,14 +58,30 @@ def main(argv=None):
             result = _do_encrypt(mode, args, data)
         else:
             result = _do_decrypt(mode, args, data)
+    except AuthenticationError:
+        # результат расшифрования не существует, а файл ещё не создавался:
+        # запись происходит только ниже и только после успешной проверки тега
+        print("[ERROR] Authentication failed: AAD mismatch or ciphertext tampered",
+              file=sys.stderr)
+        sys.exit(1)
     except ValueError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         sys.exit(1)
 
     write_output_file(args.output_file, result)
 
+    if args.decrypt and mode.get("aead"):
+        print("[SUCCESS] Decryption completed successfully")
+
 
 def _do_encrypt(mode, args, plaintext):
+    if mode.get("aead"):
+        # nonce случайный (или заданный явно для тестов); формат: nonce || шифротекст || тег
+        nonce = args.iv_bytes
+        if nonce is None:
+            nonce = generate_random_bytes(mode["nonce_size"])
+        return nonce + mode["encrypt"](args.key_bytes, nonce, plaintext, args.aad_bytes)
+
     if not mode["needs_iv"]:
         return mode["encrypt"](args.key_bytes, plaintext)
 
@@ -69,6 +94,20 @@ def _do_encrypt(mode, args, plaintext):
 
 
 def _do_decrypt(mode, args, file_data):
+    if mode.get("aead"):
+        size = mode["nonce_size"]
+        if args.iv_bytes is not None:
+            nonce, body = args.iv_bytes, file_data
+        else:
+            if len(file_data) < size:
+                raise ValueError(
+                    f"Input file is too short to contain a {size}-byte nonce "
+                    f"(got {len(file_data)} bytes)"
+                )
+            nonce, body = file_data[:size], file_data[size:]
+        # проверка тега идёт внутри decrypt, до расшифрования (AEAD-6)
+        return mode["decrypt"](args.key_bytes, nonce, body, args.aad_bytes)
+
     if not mode["needs_iv"]:
         return mode["decrypt"](args.key_bytes, file_data)
 
