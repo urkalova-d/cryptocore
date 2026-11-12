@@ -139,7 +139,7 @@ foreach ($pos in 0, 12, 14, $last) {
     Remove-Item bad.txt -ErrorAction SilentlyContinue
     Flip-Byte "c.bin" "t.bin" $pos
     $code = Invoke-Cc "--mode gcm --decrypt --key $key --input t.bin --output bad.txt --aad aabbccddeeff" "o5.txt"
-    Check "bit v pozicii $pos: kod 1, faila net" (($code -eq 1) -and (-not (Test-Path bad.txt)))
+    Check "bit v pozicii ${pos}: kod 1, faila net" (($code -eq 1) -and (-not (Test-Path bad.txt)))
 }
 Remove-Item bad.txt -ErrorAction SilentlyContinue
 $code = Invoke-Cc "--mode gcm --decrypt --key ff112233445566778899aabbccddeeff --input c.bin --output bad.txt --aad aabbccddeeff" "o6.txt"
