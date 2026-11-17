@@ -11,6 +11,7 @@ from src.modes.cfb import encrypt_cfb, decrypt_cfb
 from src.modes.ofb import encrypt_ofb, decrypt_ofb
 from src.modes.ctr import encrypt_ctr, decrypt_ctr
 from src.hash_cli import run_dgst
+from src.kdf_cli import run_derive
 from src.aead.errors import AuthenticationError
 from src.aead.etm import etm_encrypt, etm_decrypt, IV_SIZE as ETM_IV_SIZE
 from src.modes.gcm import gcm_encrypt, gcm_decrypt, NONCE_SIZE as GCM_NONCE_SIZE
@@ -39,6 +40,11 @@ def main(argv=None):
     # и не пересекается с шифрованием
     if argv and argv[0] == "dgst":
         run_dgst(argv[1:])
+        return
+
+    # подкоманда derive (получение ключа из пароля) - тоже отдельный парсер
+    if argv and argv[0] == "derive":
+        run_derive(argv[1:])
         return
 
     args = parse_args(argv)
