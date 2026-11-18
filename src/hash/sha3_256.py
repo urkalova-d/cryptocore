@@ -1,4 +1,17 @@
-"""SHA3-256 с нуля по спецификации NIST FIPS 202 (конструкция "губка" Keccak)"""
+"""SHA3-256 с нуля по спецификации NIST FIPS 202 (конструкция "губка" Keccak).
+
+Идея "губки":
+  * состояние — 1600 бит = 25 слов по 64 бита (решётка 5x5);
+  * "впитывание" (absorb): очередной блок сообщения размером rate
+    XOR-ится в первые rate бит состояния, затем состояние перемешивается
+    перестановкой Keccak-f[1600] (24 раунда);
+  * "отжим" (squeeze): первые 256 бит состояния и есть хэш.
+Для SHA3-256: rate = 1088 бит (136 байт), capacity = 512 бит.
+Часть состояния capacity никогда не касается сообщения напрямую — в этом
+источник стойкости.
+
+Как и SHA256, класс потоковый: update() можно вызывать порциями.
+"""
 
 MASK64 = 0xFFFFFFFFFFFFFFFF  # маска для 64-битной арифметики
 
@@ -62,8 +75,15 @@ class SHA3_256:
         self._state = [[0] * 5 for _ in range(5)]
         self._buffer = b""   # хвост, не набравший полный блок rate (< 136 байт)
 
+    def copy(self):
+        """Независимая копия объекта (глубокая копия состояния Keccak и хвоста)."""
+        clone = SHA3_256.__new__(SHA3_256)
+        clone._state = [row[:] for row in self._state]
+        clone._buffer = self._buffer
+        return clone
+
     def _absorb_block(self, state, block):
-        """XOR блока (ровно rate байт) в состояние и перестановка Keccak-f"""
+        """XOR блока (ровно rate байт) в состояние и перестановка Keccak-f."""
         # блок читается как 17 слов по 8 байт в порядке little-endian;
         # слово i лежит в решётке на позиции x = i % 5, y = i // 5
         for i in range(RATE_BYTES // 8):
@@ -72,7 +92,7 @@ class SHA3_256:
         _keccak_f(state)
 
     def update(self, message: bytes):
-        """Подать очередную порцию данных (можно вызывать многократно)"""
+        """Подать очередную порцию данных (можно вызывать многократно)."""
         self._buffer += message
         full = len(self._buffer) - (len(self._buffer) % RATE_BYTES)
         for offset in range(0, full, RATE_BYTES):
@@ -80,7 +100,12 @@ class SHA3_256:
         self._buffer = self._buffer[full:]
 
     def padding(self, tail: bytes) -> bytes:
-        """ суффикс '01' + pad10*1, результат кратен rate"""
+        """Padding SHA-3: суффикс '01' + pad10*1, результат кратен rate.
+
+        В побайтовом виде: первый добавляемый байт 0x06 (биты суффикса '01'
+        и первая '1' паддинга), в конце байт 0x80 (замыкающая '1').
+        Если для паддинга остался ровно 1 байт, оба слиты в 0x86.
+        """
         pad_len = RATE_BYTES - (len(tail) % RATE_BYTES)
         if pad_len == 1:
             return tail + b"\x86"

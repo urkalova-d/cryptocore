@@ -37,6 +37,12 @@ class HMAC:
         self._opad = self._xor_bytes(self.key, bytes([OPAD_BYTE]) * self.block_size)
         # внутренний хэш сразу «съедает» K xor ipad, дальше в него идёт сообщение
         self._inner = self._new_inner()
+        # Состояния хэша после ключевых блоков считаются один раз и потом только
+        # копируются. Без этого каждый вызов HMAC заново хэшировал бы ipad и opad
+        # (+2 блока), а в PBKDF2 таких вызовов миллионы.
+        self._inner_base = self._new_inner()
+        self._outer_base = self.hash_class()
+        self._outer_base.update(self._opad)
 
     def _process_key(self, key):
         # ключ длиннее блока заменяется своим хэшем (MAC-2)
@@ -74,8 +80,16 @@ class HMAC:
 
     def compute(self, message):
         """HMAC сообщения целиком (hex); не зависит от ранее поданных update()."""
-        inner = self._new_inner()
+        return self.compute_bytes(message).hex()
+
+    def compute_bytes(self, message):
+        """То же, что compute(), но результат в байтах (без перевода в hex).
+
+        Берёт готовые состояния после ipad/opad: на сообщение короче блока это
+        ровно 2 вызова функции сжатия - минимум для HMAC.
+        """
+        inner = self._inner_base.copy()
         inner.update(message)
-        outer = self.hash_class()
-        outer.update(self._opad + inner.digest())
-        return outer.hexdigest()
+        outer = self._outer_base.copy()
+        outer.update(inner.digest())
+        return outer.digest()

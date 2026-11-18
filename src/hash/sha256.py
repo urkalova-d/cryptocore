@@ -48,6 +48,18 @@ class SHA256:
         self._buffer = b""          # непрошедший обработку хвост (< 64 байт)
         self._length = 0            # общее число обработанных байт сообщения
 
+    def copy(self):
+        """Независимая копия объекта (состояние, хвост, длина).
+
+        Нужна HMAC/PBKDF2: состояние после ключевого блока считается один раз,
+        а потом копируется на каждую итерацию вместо повторного хэширования.
+        """
+        clone = SHA256.__new__(SHA256)
+        clone._h = list(self._h)
+        clone._buffer = self._buffer
+        clone._length = self._length
+        return clone
+
     @staticmethod
     def _compress(h, block):
         """Функция сжатия: смешивает один 64-байтовый блок с состоянием h.
@@ -57,18 +69,23 @@ class SHA256:
         """
         # расписание сообщения: 16 слов блока (big-endian) расширяем до 64
         w = [int.from_bytes(block[i:i + 4], "big") for i in range(0, 64, 4)]
+        # сдвиги записаны прямо в выражениях (без вызова _rotr): компрессия
+        # вызывается миллионы раз в PBKDF2, и вызовы функций заметно тормозят.
+        # Маска применяется один раз после XOR - результат тот же, что у _rotr.
         for t in range(16, 64):
-            s0 = _rotr(w[t - 15], 7) ^ _rotr(w[t - 15], 18) ^ (w[t - 15] >> 3)
-            s1 = _rotr(w[t - 2], 17) ^ _rotr(w[t - 2], 19) ^ (w[t - 2] >> 10)
+            x = w[t - 15]
+            y = w[t - 2]
+            s0 = (((x >> 7) | (x << 25)) ^ ((x >> 18) | (x << 14)) ^ (x >> 3)) & MASK32
+            s1 = (((y >> 17) | (y << 15)) ^ ((y >> 19) | (y << 13)) ^ (y >> 10)) & MASK32
             w.append((w[t - 16] + s0 + w[t - 7] + s1) & MASK32)
 
         a, b, c, d, e, f, g, hh = h
 
-        for t in range(64):
-            big_s1 = _rotr(e, 6) ^ _rotr(e, 11) ^ _rotr(e, 25)
+        for k_t, w_t in zip(K, w):
+            big_s1 = (((e >> 6) | (e << 26)) ^ ((e >> 11) | (e << 21)) ^ ((e >> 25) | (e << 7))) & MASK32
             ch = (e & f) ^ (~e & MASK32 & g)          # "выбор": e решает, брать f или g
-            temp1 = (hh + big_s1 + ch + K[t] + w[t]) & MASK32
-            big_s0 = _rotr(a, 2) ^ _rotr(a, 13) ^ _rotr(a, 22)
+            temp1 = (hh + big_s1 + ch + k_t + w_t) & MASK32
+            big_s0 = (((a >> 2) | (a << 30)) ^ ((a >> 13) | (a << 19)) ^ ((a >> 22) | (a << 10))) & MASK32
             maj = (a & b) ^ (a & c) ^ (b & c)          # "большинство" из трёх бит
             temp2 = (big_s0 + maj) & MASK32
 
