@@ -8,8 +8,8 @@
 **Важно (честно об инструменте).** Официальный пакет NIST STS (`assess`, C) в среде
 разработки получить не удалось (сайт NIST недоступен из окружения, пакет не собирался).
 Поэтому 15 тестов реализованы заново на Python по тексту документа SP 800-22:
-`tests/nist_sts.py`. Это независимая реализация, а не официальный `assess`;
-её корректность подтверждается в `tests/test_nist_sts.py` (см. ниже). При желании
+`tests/tools/nist_sts.py`. Это независимая реализация, а не официальный `assess`;
+её корректность подтверждается в `tests/unit/test_nist_sts.py` (см. ниже). При желании
 результаты можно перепроверить официальным `assess` (Linux/WSL) — процедура в README.
 
 ## Реализованные тесты
@@ -40,9 +40,9 @@
 ```bash
 pip install -r requirements-dev.txt        # только numpy
 python -c "from src.csprng import generate_random_bytes; open('nist_test_data.bin','wb').write(generate_random_bytes(10*1024*1024))"
-python -m tests.nist_sts --input nist_test_data.bin --output nist_report.md --csv nist_pvalues.csv
-python -m unittest tests.test_nist_sts     # проверка самой реализации
-python -m tests.nist_sts --control zeros --streams 2   # контроль: плохой генератор обязан провалиться
+python -m tests.tools.nist_sts --input nist_test_data.bin --output nist_report.md --csv nist_pvalues.csv
+python -m unittest tests.unit.test_nist_sts     # проверка самой реализации
+python -m tests.tools.nist_sts --control zeros --streams 2   # контроль: плохой генератор обязан провалиться
 ```
 
 Файл режется на независимые потоки по 2^20 бит. Критерии из раздела 4.2 NIST:
@@ -56,7 +56,7 @@ python -m tests.nist_sts --control zeros --streams 2   # контроль: пл�
 
 ## Проверка реализации
 
-* Примеры из документа NIST (`tests/test_nist_sts.py`): Frequency (0.527089),
+* Примеры из документа NIST (`tests/unit/test_nist_sts.py`): Frequency (0.527089),
   Block Frequency (0.801252), Runs (0.147232), Longest Run (0.180609), Cumulative Sums
   (0.4116588), Serial (0.808792 и 0.670320), Approximate Entropy (0.261961),
   вероятности Overlapping Template (0.364091 … 0.139865), линейная сложность
