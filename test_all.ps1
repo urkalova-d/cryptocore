@@ -37,8 +37,8 @@ Set-Content -Path plain.txt -Value "Testovoe soobschenie dlya proverki CryptoCor
 
 Write-Host ""
 Write-Host "=== 1. Avtotesty ===" -ForegroundColor Cyan
-python -m tests.test_roundtrip
-python -m tests.test_modes
+python -m tests.integration.test_cli_roundtrip
+python -m tests.integration.test_cli_modes
 
 Write-Host ""
 Write-Host "=== 2. Round-trip po rezhimam ===" -ForegroundColor Cyan

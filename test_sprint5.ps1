@@ -69,20 +69,20 @@ function Invoke-Dgst($argLine, $outFile) {
 
 Write-Host ""
 Write-Host "=== 1. Avtotesty (MAC + regressiya) ===" -ForegroundColor Cyan
-python -m tests.test_hmac_vectors
-Check "tests.test_hmac_vectors (RFC 4231, kliuchi, hashlib)" ($LASTEXITCODE -eq 0)
-python -m tests.test_cmac
-Check "tests.test_cmac (NIST SP 800-38B)" ($LASTEXITCODE -eq 0)
-python -m tests.test_mac_cli
-Check "tests.test_mac_cli (CLI)" ($LASTEXITCODE -eq 0)
-python -m tests.test_hash
-Check "tests.test_hash" ($LASTEXITCODE -eq 0)
-python -m tests.test_roundtrip
-Check "tests.test_roundtrip" ($LASTEXITCODE -eq 0)
-python -m tests.test_modes
-Check "tests.test_modes" ($LASTEXITCODE -eq 0)
-python -m tests.test_csprng
-Check "tests.test_csprng" ($LASTEXITCODE -eq 0)
+python -m tests.vectors.test_hmac_vectors
+Check "tests.vectors.test_hmac_vectors (RFC 4231, kliuchi, hashlib)" ($LASTEXITCODE -eq 0)
+python -m tests.vectors.test_cmac_vectors
+Check "tests.vectors.test_cmac_vectors (NIST SP 800-38B)" ($LASTEXITCODE -eq 0)
+python -m tests.integration.test_cli_mac
+Check "tests.integration.test_cli_mac (CLI)" ($LASTEXITCODE -eq 0)
+python -m tests.unit.test_hash
+Check "tests.unit.test_hash" ($LASTEXITCODE -eq 0)
+python -m tests.integration.test_cli_roundtrip
+Check "tests.integration.test_cli_roundtrip" ($LASTEXITCODE -eq 0)
+python -m tests.integration.test_cli_modes
+Check "tests.integration.test_cli_modes" ($LASTEXITCODE -eq 0)
+python -m tests.unit.test_csprng
+Check "tests.unit.test_csprng" ($LASTEXITCODE -eq 0)
 
 Write-Host ""
 Write-Host "=== 2. TEST-1: RFC 4231 cherez CLI ===" -ForegroundColor Cyan

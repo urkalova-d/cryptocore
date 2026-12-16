@@ -64,26 +64,26 @@ Set-Content -Path "_hier.py" -Value $hierScript -Encoding ASCII
 
 Write-Host ""
 Write-Host "=== 1. Avtotesty (KDF + regressiya) ===" -ForegroundColor Cyan
-python -m tests.test_pbkdf2_vectors
-Check "tests.test_pbkdf2_vectors (RFC 6070 vhody, hashlib, 1-100, OpenSSL)" ($LASTEXITCODE -eq 0)
-python -m tests.test_hkdf
-Check "tests.test_hkdf (derive_key)" ($LASTEXITCODE -eq 0)
-python -m tests.test_derive_cli
-Check "tests.test_derive_cli (CLI, 1000 soley)" ($LASTEXITCODE -eq 0)
-python -m tests.test_hash
-Check "tests.test_hash" ($LASTEXITCODE -eq 0)
-python -m tests.test_hmac_vectors
-Check "tests.test_hmac_vectors" ($LASTEXITCODE -eq 0)
-python -m tests.test_mac_cli
-Check "tests.test_mac_cli" ($LASTEXITCODE -eq 0)
-python -m tests.test_gcm
-Check "tests.test_gcm" ($LASTEXITCODE -eq 0)
-python -m tests.test_gcm_cli
-Check "tests.test_gcm_cli" ($LASTEXITCODE -eq 0)
-python -m tests.test_roundtrip
-Check "tests.test_roundtrip" ($LASTEXITCODE -eq 0)
-python -m tests.test_modes
-Check "tests.test_modes" ($LASTEXITCODE -eq 0)
+python -m tests.vectors.test_pbkdf2_vectors
+Check "tests.vectors.test_pbkdf2_vectors (RFC 6070 vhody, hashlib, 1-100, OpenSSL)" ($LASTEXITCODE -eq 0)
+python -m tests.unit.test_hkdf
+Check "tests.unit.test_hkdf (derive_key)" ($LASTEXITCODE -eq 0)
+python -m tests.integration.test_cli_derive
+Check "tests.integration.test_cli_derive (CLI, 1000 soley)" ($LASTEXITCODE -eq 0)
+python -m tests.unit.test_hash
+Check "tests.unit.test_hash" ($LASTEXITCODE -eq 0)
+python -m tests.vectors.test_hmac_vectors
+Check "tests.vectors.test_hmac_vectors" ($LASTEXITCODE -eq 0)
+python -m tests.integration.test_cli_mac
+Check "tests.integration.test_cli_mac" ($LASTEXITCODE -eq 0)
+python -m tests.unit.test_gcm
+Check "tests.unit.test_gcm" ($LASTEXITCODE -eq 0)
+python -m tests.integration.test_cli_gcm
+Check "tests.integration.test_cli_gcm" ($LASTEXITCODE -eq 0)
+python -m tests.integration.test_cli_roundtrip
+Check "tests.integration.test_cli_roundtrip" ($LASTEXITCODE -eq 0)
+python -m tests.integration.test_cli_modes
+Check "tests.integration.test_cli_modes" ($LASTEXITCODE -eq 0)
 
 Write-Host ""
 Write-Host "=== 2. TEST-1: vhody RFC 6070 cherez CLI (otvety dlia SHA-256) ===" -ForegroundColor Cyan
@@ -208,7 +208,7 @@ Check "dgst sha256 po-prezhnemu rabotaet" ((Get-FirstToken (Get-Out "oh.txt")).L
 Write-Host ""
 if ($Bench) {
     Write-Host "=== 12. TEST-8: vremia dlia 10k, 100k, 1M iteracij ===" -ForegroundColor Cyan
-    python -m tests.benchmark_pbkdf2 --output pbkdf2_bench.md
+    python -m tests.benchmarks.benchmark_pbkdf2 --output pbkdf2_bench.md
     Check "zamer vypolnen, kliuchi sovpali s hashlib (tablitsa v pbkdf2_bench.md)" ($LASTEXITCODE -eq 0)
 } else {
     Write-Host "=== 12. TEST-8: zamer propushchen (zapustite s klyuchom -Bench) ===" -ForegroundColor Yellow

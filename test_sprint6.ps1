@@ -54,7 +54,7 @@ function Flip-Byte($src, $dst, $index) {
 $refScript = @'
 import sys
 sys.path.insert(0, ".")
-from tests.gcm_reference import reference_encrypt
+from tests.tools.gcm_reference import reference_encrypt
 key, nonce, aad = (bytes.fromhex(a) for a in sys.argv[1:4])
 with open(sys.argv[4], "rb") as f:
     plaintext = f.read()
@@ -84,24 +84,24 @@ Set-Content -Path "_large_aad.py" -Value $largeScript -Encoding ASCII
 
 Write-Host ""
 Write-Host "=== 1. Avtotesty (GCM, EtM, CLI + regressiya) ===" -ForegroundColor Cyan
-python -m tests.test_gcm
-Check "tests.test_gcm (NIST, round-trip, tamper, nonce, AAD)" ($LASTEXITCODE -eq 0)
-python -m tests.test_etm
-Check "tests.test_etm (Encrypt-then-MAC)" ($LASTEXITCODE -eq 0)
-python -m tests.test_gcm_cli
-Check "tests.test_gcm_cli (CLI)" ($LASTEXITCODE -eq 0)
-python -m tests.test_hmac_vectors
-Check "tests.test_hmac_vectors" ($LASTEXITCODE -eq 0)
-python -m tests.test_mac_cli
-Check "tests.test_mac_cli" ($LASTEXITCODE -eq 0)
-python -m tests.test_hash
-Check "tests.test_hash" ($LASTEXITCODE -eq 0)
-python -m tests.test_roundtrip
-Check "tests.test_roundtrip" ($LASTEXITCODE -eq 0)
-python -m tests.test_modes
-Check "tests.test_modes" ($LASTEXITCODE -eq 0)
-python -m tests.test_csprng
-Check "tests.test_csprng" ($LASTEXITCODE -eq 0)
+python -m tests.unit.test_gcm
+Check "tests.unit.test_gcm (NIST, round-trip, tamper, nonce, AAD)" ($LASTEXITCODE -eq 0)
+python -m tests.unit.test_etm
+Check "tests.unit.test_etm (Encrypt-then-MAC)" ($LASTEXITCODE -eq 0)
+python -m tests.integration.test_cli_gcm
+Check "tests.integration.test_cli_gcm (CLI)" ($LASTEXITCODE -eq 0)
+python -m tests.vectors.test_hmac_vectors
+Check "tests.vectors.test_hmac_vectors" ($LASTEXITCODE -eq 0)
+python -m tests.integration.test_cli_mac
+Check "tests.integration.test_cli_mac" ($LASTEXITCODE -eq 0)
+python -m tests.unit.test_hash
+Check "tests.unit.test_hash" ($LASTEXITCODE -eq 0)
+python -m tests.integration.test_cli_roundtrip
+Check "tests.integration.test_cli_roundtrip" ($LASTEXITCODE -eq 0)
+python -m tests.integration.test_cli_modes
+Check "tests.integration.test_cli_modes" ($LASTEXITCODE -eq 0)
+python -m tests.unit.test_csprng
+Check "tests.unit.test_csprng" ($LASTEXITCODE -eq 0)
 
 Write-Host ""
 Write-Host "=== 2. TEST-1: vektor NIST cherez CLI ===" -ForegroundColor Cyan
@@ -206,8 +206,8 @@ Check "etm: izmenenie IV: kod 1, faila net" (($code -eq 1) -and (-not (Test-Path
 
 Write-Host ""
 Write-Host "=== 11. Oshibki argumentov i regressiya ===" -ForegroundColor Cyan
-$code = Invoke-Cc "--mode gcm --encrypt --key $key --input plain.txt --output x.bin --aad zz" "o18.txt"
-Check "--aad ne hex: oshibka" ($code -ne 0)
+$code = Invoke-Cc "--mode gcm --encrypt --key $key --input plain.txt --output x.bin --aad aa --aad-text x" "o18.txt"
+Check "--aad i --aad-text vmeste: oshibka" ($code -ne 0)
 $code = Invoke-Cc "--mode gcm --encrypt --key $key --input plain.txt --output x.bin --iv 00" "o19.txt"
 Check "nonce ne 12 bait: oshibka" ($code -ne 0)
 $code = Invoke-Cc "--mode cbc --encrypt --key $key --input plain.txt --output x.bin --aad aa" "o20.txt"

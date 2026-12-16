@@ -34,9 +34,9 @@ Set-Content -Path plain.txt -Value "Testovoe soobschenie dlya proverki CryptoCor
 # ----------------------------------------------------------------------
 Write-Host ""
 Write-Host "=== 1. Avtotesty (roundtrip, modes, csprng) ===" -ForegroundColor Cyan
-python -m tests.test_roundtrip
-python -m tests.test_modes
-python -m tests.test_csprng
+python -m tests.integration.test_cli_roundtrip
+python -m tests.integration.test_cli_modes
+python -m tests.unit.test_csprng
 
 # ----------------------------------------------------------------------
 Write-Host ""
@@ -200,7 +200,7 @@ if (-not $opensslAvailable) {
 Write-Host ""
 Write-Host "=== 9. Podgotovka dannyh dlya NIST STS (TEST-3, vypolnyaetsya vruchnuyu) ===" -ForegroundColor Cyan
 Write-Host "Dlya polnotsennogo statisticheskogo audita CSPRNG zapustite:"
-Write-Host '  python -c "from tests.test_csprng import prepare_nist_test_data; prepare_nist_test_data()"'
+Write-Host '  python -c "from tests.unit.test_csprng import prepare_nist_test_data; prepare_nist_test_data()"'
 Write-Host "a zatem progonite poluchennyi nist_test_data.bin cherez NIST Statistical Test Suite."
 Write-Host "Etot shag ne avtomatiziruetsya v etom skripte, t.k. trebuet vneshnego instrumenta NIST STS."
 

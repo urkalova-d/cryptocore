@@ -1,4 +1,13 @@
-﻿
+﻿# ======================================================================
+# Скрипт проверки CryptoCore, спринт 4 (хэш-функции, подкоманда dgst).
+# Запуск:            .\test_sprint4.ps1
+# С тестом >1 ГБ:    .\test_sprint4.ps1 -Large   (очень долго, см. ниже)
+# Файл сохранён в UTF-8 с BOM (нужно для Windows PowerShell 5.1);
+# выводимые строки намеренно на латинице, чтобы не зависеть от кодовой
+# страницы консоли.
+# Эталоны: Get-FileHash (SHA-256) и hashlib через маленький .py-файл
+# (для SHA3-256 в PowerShell встроенного эталона нет).
+# ======================================================================
 param([switch]$Large)
 
 $script:failed = 0
@@ -55,16 +64,16 @@ function Get-RefHash($algo, $path) {
 
 Write-Host ""
 Write-Host "=== 1. Avtotesty (hash + regressiya) ===" -ForegroundColor Cyan
-python -m tests.test_hash
-Check "tests.test_hash" ($LASTEXITCODE -eq 0)
-python -m tests.test_hash_avalanche
-Check "tests.test_hash_avalanche" ($LASTEXITCODE -eq 0)
-python -m tests.test_roundtrip
-Check "tests.test_roundtrip" ($LASTEXITCODE -eq 0)
-python -m tests.test_modes
-Check "tests.test_modes" ($LASTEXITCODE -eq 0)
-python -m tests.test_csprng
-Check "tests.test_csprng" ($LASTEXITCODE -eq 0)
+python -m tests.unit.test_hash
+Check "tests.unit.test_hash" ($LASTEXITCODE -eq 0)
+python -m tests.unit.test_hash_avalanche
+Check "tests.unit.test_hash_avalanche" ($LASTEXITCODE -eq 0)
+python -m tests.integration.test_cli_roundtrip
+Check "tests.integration.test_cli_roundtrip" ($LASTEXITCODE -eq 0)
+python -m tests.integration.test_cli_modes
+Check "tests.integration.test_cli_modes" ($LASTEXITCODE -eq 0)
+python -m tests.unit.test_csprng
+Check "tests.unit.test_csprng" ($LASTEXITCODE -eq 0)
 
 # ----------------------------------------------------------------------
 Write-Host ""

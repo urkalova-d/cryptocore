@@ -1,4 +1,4 @@
-""" тесты для всех режимов"""
+"""тесты для всех режимов"""
 import os
 import subprocess
 import sys
@@ -48,7 +48,6 @@ def test_roundtrip_all_modes_all_lengths():
 
 
 def test_explicit_iv_roundtrip():
-    """расшифровка с явно переданным --iv (не из тела файла) должна тоже работать"""
     with tempfile.TemporaryDirectory() as tmp:
         original = os.path.join(tmp, "plain.bin")
         encrypted = os.path.join(tmp, "cipher.bin")
@@ -81,7 +80,6 @@ def test_explicit_iv_roundtrip():
 
 
 def test_short_file_raises_error():
-    """Файл короче 16 байт при decrypt без --iv должен давать ошибку"""
     with tempfile.TemporaryDirectory() as tmp:
         short_file = os.path.join(tmp, "short.bin")
         with open(short_file, "wb") as f:
