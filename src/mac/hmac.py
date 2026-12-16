@@ -31,6 +31,7 @@ class HMAC:
     """
 
     def __init__(self, key, hash_function="sha256"):
+        """Подготовить ключ (хэширование длинного / дополнение нулями) и ipad/opad."""
         self.hash_class, self.block_size = get_hash_function(hash_function)
         self.key = self._process_key(bytes(key))
         self._ipad = self._xor_bytes(self.key, bytes([IPAD_BYTE]) * self.block_size)
@@ -46,6 +47,7 @@ class HMAC:
 
     def _process_key(self, key):
         # ключ длиннее блока заменяется своим хэшем (MAC-2)
+        """Привести ключ к размеру блока хэш-функции (RFC 2104)."""
         if len(key) > self.block_size:
             hasher = self.hash_class()
             hasher.update(key)
@@ -57,9 +59,11 @@ class HMAC:
 
     @staticmethod
     def _xor_bytes(a, b):
+        """Побайтовое XOR двух строк одинаковой длины."""
         return bytes(x ^ y for x, y in zip(a, b))
 
     def _new_inner(self):
+        """Создать внутренний хэш, уже поглотивший K XOR ipad."""
         inner = self.hash_class()
         inner.update(self._ipad)
         return inner
@@ -76,6 +80,7 @@ class HMAC:
         return outer.digest()
 
     def hexdigest(self):
+        """Вернуть метку в виде hex-строки."""
         return self.digest().hex()
 
     def compute(self, message):

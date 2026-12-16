@@ -1,4 +1,4 @@
-
+"""Точка входа CryptoCore: разбор аргументов и диспетчеризация режимов/подкоманд."""
 import sys
 
 from src.cli_parser import parse_args
@@ -33,6 +33,7 @@ MODES = {
 
 
 def main(argv=None):
+    """Точка входа CLI: подкоманды dgst/derive, иначе шифрование или расшифрование файла."""
     if argv is None:
         argv = sys.argv[1:]
 
@@ -81,6 +82,7 @@ def main(argv=None):
 
 
 def _do_encrypt(mode, args, plaintext):
+    """Зашифровать данные выбранным режимом и вернуть содержимое выходного файла."""
     if mode.get("aead"):
         # nonce случайный (или заданный явно для тестов); формат: nonce || шифротекст || тег
         nonce = args.iv_bytes
@@ -100,6 +102,7 @@ def _do_encrypt(mode, args, plaintext):
 
 
 def _do_decrypt(mode, args, file_data):
+    """Расшифровать содержимое входного файла выбранным режимом и вернуть открытый текст."""
     if mode.get("aead"):
         size = mode["nonce_size"]
         if args.iv_bytes is not None:

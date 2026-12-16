@@ -15,6 +15,7 @@ MIN_SAFE_SALT_SIZE = 8          # RFC 8018 рекомендует соль не 
 
 def build_derive_parser():
     # отдельный парсер, как и у dgst: аргументы шифрования здесь не объявлены
+    """Собрать argparse-парсер подкоманды derive."""
     parser = argparse.ArgumentParser(
         prog="cryptocore derive",
         description="CryptoCore - получение ключа из пароля (PBKDF2-HMAC-SHA256)",
@@ -42,6 +43,7 @@ def build_derive_parser():
 
 
 def _fail(message):
+    """Вывести сообщение об ошибке в stderr и вернуть код выхода 1."""
     print(f"Error: {message}", file=sys.stderr)
     sys.exit(1)
 
@@ -76,6 +78,7 @@ def _wipe(buffer):
 
 
 def run_derive(argv):
+    """Выполнить подкоманду derive (PBKDF2-HMAC-SHA256) и вернуть код выхода."""
     parser = build_derive_parser()
     args = parser.parse_args(argv)
 
@@ -112,7 +115,9 @@ def run_derive(argv):
     if args.output_file:
         # IO-3: в файл идут сырые байты ключа, соль туда не пишется
         try:
-            with open(args.output_file, "wb") as f:
+            # файл с ключом создаётся с правами 0600 (на Windows режим игнорируется)
+            fd = os.open(args.output_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "wb") as f:
                 f.write(key)
         except OSError as exc:
             _fail(f"could not write output file '{args.output_file}': {exc}")

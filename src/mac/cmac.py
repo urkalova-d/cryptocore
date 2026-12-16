@@ -17,6 +17,7 @@ class CMAC:
     """AES-CMAC; потоковый интерфейс как у HMAC: update() / digest() / hexdigest()."""
 
     def __init__(self, key):
+        """Создать CMAC (AES-128) и вычислить подключи K1/K2."""
         if len(key) != BLOCK_SIZE:
             raise ValueError("AES-CMAC key must be exactly 16 bytes (32 hex characters)")
         self._cipher = new_block_cipher(bytes(key))
@@ -28,6 +29,7 @@ class CMAC:
         self._buffer = b""                   # необработанный хвост
 
     def update(self, data):
+        """Добавить данные к сообщению (можно вызывать многократно)."""
         self._buffer += data
         # последний блок (даже полный) нужно оставить: он обрабатывается особо с K1 или K2
         ready = ((len(self._buffer) - 1) // BLOCK_SIZE) * BLOCK_SIZE if self._buffer else 0
@@ -47,4 +49,5 @@ class CMAC:
         return self._cipher.encrypt(xor_bytes(self._state, last))
 
     def hexdigest(self):
+        """Вернуть 16-байтовую метку в виде hex-строки."""
         return self.digest().hex()

@@ -13,6 +13,7 @@
 from src.mac.hmac import HMAC
 
 HASH_LEN = 32   # длина выхода HMAC-SHA256
+MAX_LENGTH = (2 ** 32 - 1) * HASH_LEN   # 4-байтовый счётчик блоков не должен переполниться
 
 
 def derive_key(master_key, context, length=32):
@@ -21,6 +22,8 @@ def derive_key(master_key, context, length=32):
         context = context.encode("utf-8")
     if length < 0:
         raise ValueError("length must not be negative")
+    if length > MAX_LENGTH:
+        raise ValueError("length is too large")
 
     prf = HMAC(bytes(master_key), "sha256")
     derived = b""

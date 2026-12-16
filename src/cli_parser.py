@@ -11,6 +11,7 @@ NONCE_SIZES = {"gcm": 12}
 
 
 def build_parser():
+    """Собрать argparse-парсер основной команды шифрования/расшифрования."""
     parser = argparse.ArgumentParser(
         prog="cryptocore",
         description="CryptoCore - AES-128 encryption/decryption tool (ECB/CBC/CFB/OFB/CTR)",
@@ -46,7 +47,13 @@ def build_parser():
     # дополнительные аутентифицируемые данные (AAD), только для gcm и etm
     parser.add_argument(
         "--aad", required=False, default=None,
-        help="Associated data as a hexadecimal string (gcm and etm only; empty if omitted).",
+        help="Associated data (gcm and etm only; empty if omitted). A valid even-length "
+             "hex string is read as hex, anything else as UTF-8 text. "
+             "Use --aad-text to force text.",
+    )
+    parser.add_argument(
+        "--aad-text", required=False, default=None, dest="aad_text",
+        help="Associated data as UTF-8 text, never interpreted as hex (gcm and etm only).",
     )
     parser.add_argument(
         "--input", required=True, dest="input_file",
@@ -70,6 +77,7 @@ def parse_args(argv=None):
 def validate_args(parser, args):
     #--key стал обязательным
     # при расшифровке ключ обязателен
+    """Проверить сочетания аргументов, разобрать ключ/IV/AAD и дописать в args поля *_bytes."""
     if args.decrypt and args.key is None:
         parser.error("--key is required for decryption")
 
@@ -132,20 +140,23 @@ def validate_args(parser, args):
 
     # AAD: только для AEAD-режимов, по умолчанию пустые
     args.aad_bytes = b""
-    if args.aad is not None:
+    if args.aad is not None and args.aad_text is not None:
+        parser.error("--aad and --aad-text are mutually exclusive")
+    if args.aad is not None or args.aad_text is not None:
         if args.mode not in AEAD_MODES:
-            parser.error(f"--aad is not applicable to mode '{args.mode}'")
-        try:
-            args.aad_bytes = bytes.fromhex(args.aad)
-        except ValueError:
-            parser.error("--aad must be a valid hexadecimal string")
-            return
+            option = "--aad" if args.aad is not None else "--aad-text"
+            parser.error(f"{option} is not applicable to mode '{args.mode}'")
+        if args.aad_text is not None:
+            args.aad_bytes = args.aad_text.encode("utf-8")
+        else:
+            args.aad_bytes = parse_aad(args.aad)
 
     if not args.output_file:
         args.output_file = derive_default_output(args)
 
 
 def _warn_if_weak_key(key_bytes: bytes):
+    """Вывести предупреждение в stderr, если байты ключа образуют простую последовательность."""
     if len(set(key_bytes)) == 1:
         print(
             f"[WARNING] Weak key detected: all bytes are the same (0x{key_bytes[0]:02x}).",
@@ -163,7 +174,20 @@ def _warn_if_weak_key(key_bytes: bytes):
         print("[WARNING] Weak key detected: bytes form a sequential pattern.", file=sys.stderr)
 
 
+def parse_aad(value: str) -> bytes:
+    """Разобрать --aad: корректная hex-строка чётной длины - это hex, иначе UTF-8 текст.
+
+    Правило неоднозначно для строк вроде "abcd" (это и hex, и текст), поэтому для
+    однозначной передачи текста есть отдельная опция --aad-text.
+    """
+    try:
+        return bytes.fromhex(value)
+    except ValueError:
+        return value.encode("utf-8")
+
+
 def derive_default_output(args):
+    """Вычислить имя выходного файла по умолчанию (.enc при шифровании, .dec при расшифровании)."""
     if args.encrypt:
         return f"{args.input_file}.enc"
     return "ciphertext.enc.dec"

@@ -16,6 +16,8 @@ from src.aead.errors import AuthenticationError
 from src.csprng import generate_random_bytes
 from .common import BLOCK_SIZE, new_block_cipher
 
+MAX_PLAINTEXT_BYTES = 2 ** 36 - 32   # предел SP 800-38D: 2^39 - 256 бит открытого текста
+MAX_AAD_BYTES = 2 ** 61 - 1          # длина AAD в битах должна помещаться в 64 бита
 NONCE_SIZE = 12          # рекомендованная длина nonce в GCM
 TAG_SIZE = 16            # длина тега аутентификации
 _CHUNK_BLOCKS = 4096     # сколько блоков счётчика шифруется за один вызов AES
@@ -97,16 +99,19 @@ class _GHash:
     """Потоковый GHASH: Y = (Y xor блок) * H для каждого 16-байтового блока."""
 
     def __init__(self, table):
+        """Создать накопитель GHASH с таблицей умножения на H."""
         self._table = table
         self._y = 0
         self._buf = b""      # неполный хвост, ждущий следующей порции
         self.length = 0      # сколько байт подано через update (без добавленных нулей)
 
     def update(self, data):
+        """Подать порцию данных (длина учитывается в self.length)."""
         self.length += len(data)
         self._absorb(data)
 
     def _absorb(self, data):
+        """Поглотить полные 16-байтовые блоки, неполный хвост оставить в буфере."""
         if self._buf:
             data = self._buf + data
         full = len(data) - len(data) % BLOCK_SIZE
@@ -140,6 +145,7 @@ class GCM:
     """AES-GCM. Объект привязан к ключу; nonce по умолчанию генерируется случайно."""
 
     def __init__(self, key, nonce=None):
+        """Создать объект GCM: вычислить H = E_K(0) и таблицы; nonce по умолчанию случайный."""
         if nonce is None:
             nonce = generate_random_bytes(NONCE_SIZE)
         if len(nonce) == 0:
@@ -197,12 +203,17 @@ class GCM:
         return b"".join(out)
 
     def _tag(self, j0: int, aad, ciphertext: bytes) -> bytes:
+        """Вычислить метку аутентификации: GHASH XOR E_K(J0)."""
         s = self._ghash(aad, ciphertext)
         ek_j0 = int.from_bytes(self._cipher.encrypt(j0.to_bytes(BLOCK_SIZE, "big")), "big")
         return (ek_j0 ^ s).to_bytes(TAG_SIZE, "big")
 
     def seal(self, nonce: bytes, plaintext: bytes, aad=b""):
         """Вернуть (шифротекст, тег) для заданного nonce."""
+        if len(plaintext) > MAX_PLAINTEXT_BYTES:
+            raise ValueError("GCM plaintext is too long (limit is 2^36 - 32 bytes)")
+        if isinstance(aad, (bytes, bytearray, memoryview)) and len(aad) > MAX_AAD_BYTES:
+            raise ValueError("GCM AAD is too long")
         j0 = self._j0(nonce)
         ciphertext = self._ctr_xor(j0, plaintext)
         return ciphertext, self._tag(j0, aad, ciphertext)

@@ -20,6 +20,7 @@ def build_hash_parser():
     # отдельный парсер: аргументы шифрования (--key, --mode, --encrypt,
     # --decrypt, --iv) здесь просто не объявлены, поэтому argparse сам
     # отвергнет их как неизвестные (CLI-3)
+    """Собрать argparse-парсер подкоманды dgst."""
     parser = argparse.ArgumentParser(
         prog="cryptocore dgst",
         description="CryptoCore - вычисление хэша файла (sha256, sha3-256)",
@@ -103,6 +104,7 @@ def _read_expected_mac(path, hex_length):
 
 
 def _write_result(line, output_file):
+    """Вывести строку результата в stdout или записать её в файл --output."""
     if output_file:
         # IO-3: в файл пишется ровно то же, что напечаталось бы в stdout
         try:
@@ -117,6 +119,7 @@ def _write_result(line, output_file):
 
 
 def _run_mac(args, key):
+    """Вычислить или проверить HMAC/CMAC файла и вернуть код выхода."""
     if args.cmac:
         try:
             mac = CMAC(key)

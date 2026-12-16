@@ -42,6 +42,7 @@ def derive_keys(master_key: bytes):
     одного из них не помогает получить другой или мастер-ключ.
     """
     def kdf(label):
+        """HMAC-SHA-256 от мастер-ключа с заданной меткой (разделение ключей)."""
         mac = HMAC(master_key, "sha256")
         mac.update(label)
         return mac.digest()
@@ -50,6 +51,7 @@ def derive_keys(master_key: bytes):
 
 
 def _compute_tag(mac_key: bytes, iv: bytes, ciphertext: bytes, aad: bytes) -> bytes:
+    """Метка Encrypt-then-MAC: HMAC(IV || шифротекст || AAD || len(AAD) в 64 битах)."""
     mac = HMAC(mac_key, "sha256")
     mac.update(iv)
     mac.update(ciphertext)
@@ -59,6 +61,7 @@ def _compute_tag(mac_key: bytes, iv: bytes, ciphertext: bytes, aad: bytes) -> by
 
 
 def _get_mode(cipher_mode: str):
+    """Вернуть пару функций (шифрование, расшифрование) по имени режима или ValueError."""
     try:
         return CIPHER_MODES[cipher_mode]
     except KeyError:

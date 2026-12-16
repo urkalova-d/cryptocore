@@ -1,7 +1,9 @@
-"""Режим CFB"""
+"""Режим CFB """
 from .common import BLOCK_SIZE, xor_bytes, new_block_cipher
 
+
 def encrypt_cfb(key: bytes, iv: bytes, plaintext: bytes) -> bytes:
+    """Зашифровать в режиме CFB-128 (без дополнения); IV не входит в результат."""
     cipher = new_block_cipher(key)
 
     ciphertext = bytearray()
@@ -11,11 +13,13 @@ def encrypt_cfb(key: bytes, iv: bytes, plaintext: bytes) -> bytes:
         keystream = cipher.encrypt(feedback)[:len(block)]
         enc_block = xor_bytes(block, keystream)
         ciphertext += enc_block
-        feedback = enc_block  # обратная связь = только что полученный шифроблок
+        feedback = enc_block
 
     return bytes(ciphertext)
 
+
 def decrypt_cfb(key: bytes, iv: bytes, ciphertext: bytes) -> bytes:
+    """Расшифровать режим CFB-128 (без дополнения)."""
     cipher = new_block_cipher(key)
 
     plaintext = bytearray()
@@ -25,6 +29,6 @@ def decrypt_cfb(key: bytes, iv: bytes, ciphertext: bytes) -> bytes:
         keystream = cipher.encrypt(feedback)[:len(block)]
         dec_block = xor_bytes(block, keystream)
         plaintext += dec_block
-        feedback = block  # обратная связь = блок шифротекста(тот же,что у отправителя)
+        feedback = block
 
     return bytes(plaintext)
